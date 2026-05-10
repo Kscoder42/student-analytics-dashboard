@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Analytics Dashboard — Grade 9</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f5f4f0;
+    color: #1a1a18;
+    min-height: 100vh;
+    padding: 2rem;
+  }
+
+  .page { max-width: 980px; margin: 0 auto; }
+
+  /* ── HEADER ── */
+  .header {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    margin-bottom: 28px; padding-bottom: 16px;
+    border-bottom: 2px solid #d3d1c7;
+  }
+  .header-left h1 { font-size: 24px; font-weight: 700; color: #1a1a18; letter-spacing: -0.3px; }
+  .header-left p  { font-size: 13px; color: #888780; margin-top: 5px; }
+  .header-right   { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .header-badge {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+    background: #e1f5ee; color: #0F6E56; padding: 4px 14px;
+    border-radius: 20px; text-transform: uppercase;
+  }
+  .header-note { font-size: 11px; color: #b4b2a9; }
+
+  /* ── SECTION TITLE ── */
+  .section-title {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; color: #888780; margin-bottom: 12px;
+  }
+
+  /* ── KPI CARDS ── */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 24px; }
+  .kpi {
+    background: #fff; border: 1px solid #e8e6e0; border-radius: 12px;
+    padding: 18px 20px; position: relative; overflow: hidden;
+  }
+  .kpi::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 3px; border-radius: 12px 12px 0 0;
+  }
+  .kpi.green::before  { background: #1D9E75; }
+  .kpi.blue::before   { background: #185FA5; }
+  .kpi.amber::before  { background: #EF9F27; }
+  .kpi.red::before    { background: #E24B4A; }
+  .kpi-label { font-size: 11px; color: #888780; margin-bottom: 8px; font-weight: 500; }
+  .kpi-value { font-size: 30px; font-weight: 700; color: #1a1a18; line-height: 1; }
+  .kpi-value span { font-size: 15px; color: #888780; font-weight: 400; }
+  .kpi-sub { font-size: 11px; color: #b4b2a9; margin-top: 6px; }
+
+  /* ── TWO-COL LAYOUT ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+
+  /* ── CARD ── */
+  .card { background: #fff; border: 1px solid #e8e6e0; border-radius: 12px; padding: 20px 22px; }
+
+  /* ── BAR CHART ── */
+  .bar-wrap { margin-top: 6px; }
+  .bar-row  { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .bar-label {
+    font-size: 12px; color: #5f5e5a; width: 120px; flex-shrink: 0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .bar-track { flex: 1; height: 9px; background: #f1efe8; border-radius: 5px; overflow: hidden; }
+  .bar-fill  { height: 100%; border-radius: 5px; transition: width 0.4s ease; }
+  .bar-val   { font-size: 12px; color: #5f5e5a; width: 36px; text-align: right; font-weight: 600; }
+
+  /* ── SUBJECT TABLE ── */
+  .subject-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .subject-table th {
+    font-weight: 700; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: #888780; padding: 8px 10px; border-bottom: 1px solid #e8e6e0;
+    text-align: left; background: #faf9f7;
+  }
+  .subject-table th:first-child { border-radius: 6px 0 0 0; }
+  .subject-table th:last-child  { border-radius: 0 6px 0 0; }
+  .subject-table td { padding: 10px 10px; border-bottom: 1px solid #f1efe8; vertical-align: middle; color: #2c2c2a; }
+  .subject-table tr:last-child td { border-bottom: none; }
+  .subject-table tbody tr:hover td { background: #faf9f7; }
+  .subject-table .inactive td { color: #b4b2a9; font-style: italic; font-size: 11px; }
+
+  /* ── PILLS ── */
+  .pill { display: inline-block; font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 12px; letter-spacing: 0.04em; }
+  .pill-ok   { background: #e1f5ee; color: #0F6E56; }
+  .pill-warn { background: #faeeda; color: #854F0B; }
+  .pill-bad  { background: #fcebeb; color: #A32D2D; }
+  .pill-na   { background: #f1efe8; color: #888780; }
+
+  /* ── MINI BAR (table) ── */
+  .mini-bar-track {
+    display: inline-block; width: 56px; height: 5px; background: #f1efe8;
+    border-radius: 3px; vertical-align: middle; margin-left: 6px; overflow: hidden;
+  }
+  .mini-bar-fill { height: 100%; border-radius: 3px; display: block; }
+
+  /* ── ALERT BOXES ── */
+  .alert-box {
+    border-left: 3px solid #E24B4A; border-radius: 0 8px 8px 0;
+    background: #fef9f9; padding: 11px 15px; margin-bottom: 10px;
+  }
+  .alert-box:last-child { margin-bottom: 0; }
+  .alert-box.warn { border-left-color: #EF9F27; background: #fffaf3; }
+  .alert-title { font-weight: 700; font-size: 12px; color: #1a1a18; margin-bottom: 3px; }
+  .alert-body  { font-size: 12px; color: #5f5e5a; line-height: 1.55; }
+
+  /* ── INSIGHT GRID ── */
+  .insight-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .insight { background: #f9f8f5; border-radius: 8px; padding: 13px 15px; font-size: 12px; color: #5f5e5a; line-height: 1.55; }
+  .insight-head { font-weight: 700; font-size: 10px; color: #5f5e5a; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 5px; }
+
+  /* ── LEGEND ── */
+  .dot-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; font-size: 11px; color: #888780; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 4px; vertical-align: middle; }
+
+  /* ── DISCLAIMER ── */
+  .disclaimer {
+    background: #f9f8f5; border: 1px solid #e8e6e0; border-radius: 8px;
+    padding: 10px 14px; font-size: 11px; color: #888780; margin-top: 20px;
+    line-height: 1.6;
+  }
+  .disclaimer strong { color: #5f5e5a; }
+
+  /* ── FOOTER ── */
+  .footer {
+    margin-top: 20px; padding-top: 14px; border-top: 1px solid #e8e6e0;
+    font-size: 11px; color: #b4b2a9; text-align: center; line-height: 1.6;
+  }
+
+  /* ── PRINT ── */
+  @media print {
+    body { background: #fff; padding: 0; }
+    .kpi, .card { border: 1px solid #ccc !important; box-shadow: none !important; }
+    .kpi::before { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .bar-fill, .mini-bar-fill, .dot, .pill, .alert-box, .insight { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .two-col, .kpi-grid { break-inside: avoid; }
+    .header-badge { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 720px) {
+    .kpi-grid    { grid-template-columns: 1fr 1fr; }
+    .two-col     { grid-template-columns: 1fr; }
+    .insight-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 480px) {
+    .insight-grid { grid-template-columns: 1fr; }
+    .kpi-grid    { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <h1>Student Analytics Dashboard</h1>
+      <p>Assessment performance report &nbsp;·&nbsp; Grade 9 &nbsp;·&nbsp; Generated May 2026</p>
+    </div>
+    <div class="header-right">
+      <span class="header-badge">Grade 9</span>
+      <span class="header-note">Data source: platform assessment JSON</span>
+    </div>
+  </div>
+
+  <!-- KPI CARDS -->
+  <div class="section-title">Overall Performance Summary</div>
+  <div class="kpi-grid">
+    <div class="kpi amber">
+      <div class="kpi-label">Overall Accuracy</div>
+      <div class="kpi-value">49<span>%</span></div>
+      <div class="kpi-sub">118 correct / 243 attempted</div>
+    </div>
+    <div class="kpi blue">
+      <div class="kpi-label">Avg Time / Question</div>
+      <div class="kpi-value">8.2<span>s</span></div>
+      <div class="kpi-sub">9.3s on unique questions</div>
+    </div>
+    <div class="kpi red">
+      <div class="kpi-label">Syllabus Coverage</div>
+      <div class="kpi-value">1<span>%</span></div>
+      <div class="kpi-sub">183 unique / 14,749 total Qs</div>
+    </div>
+    <div class="kpi red">
+      <div class="kpi-label">Mastery Score</div>
+      <div class="kpi-value">1<span>/100</span></div>
+      <div class="kpi-sub">Platform avg score: 49%</div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW -->
+  <div class="two-col">
+    <div class="card">
+      <div class="section-title">Accuracy by Active Subject</div>
+      <div class="dot-legend">
+        <span><span class="dot" style="background:#1D9E75"></span>Good (≥55%)</span>
+        <span><span class="dot" style="background:#EF9F27"></span>Average (40–54%)</span>
+        <span><span class="dot" style="background:#E24B4A"></span>Low (&lt;40%)</span>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-row">
+          <span class="bar-label">Social Science</span>
+          <div class="bar-track"><div class="bar-fill" style="width:55%;background:#1D9E75"></div></div>
+          <span class="bar-val">55%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Science</span>
+          <div class="bar-track"><div class="bar-fill" style="width:46%;background:#EF9F27"></div></div>
+          <span class="bar-val">46%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Social</span>
+          <div class="bar-track"><div class="bar-fill" style="width:42%;background:#EF9F27"></div></div>
+          <span class="bar-val">42%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">English</span>
+          <div class="bar-track"><div class="bar-fill" style="width:35%;background:#E24B4A"></div></div>
+          <span class="bar-val">35%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Testing-Subjects</span>
+          <div class="bar-track"><div class="bar-fill" style="width:33%;background:#E24B4A"></div></div>
+          <span class="bar-val">33%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Mastery vs. Coverage (%) — Active Subjects</div>
+      <div style="position:relative;height:186px;margin-top:2px">
+        <canvas id="bubbleChart" role="img"
+          aria-label="Bubble chart comparing mastery score vs coverage percentage. Social Science: coverage 14%, mastery 8. Social: coverage 15%, mastery 6. English: coverage 5%, mastery 2. Science: coverage 1%, mastery 0.">
+          Social Science: coverage 14%, mastery 8. Social: coverage 15%, mastery 6. English: coverage 5%, mastery 2. Science: coverage 1%, mastery 0.
+        </canvas>
+      </div>
+      <div class="dot-legend" style="margin-top:10px;margin-bottom:0">
+        <span><span class="dot" style="background:#185FA5"></span>Social Science</span>
+        <span><span class="dot" style="background:#1D9E75"></span>Social</span>
+        <span><span class="dot" style="background:#E24B4A"></span>Science</span>
+        <span><span class="dot" style="background:#EF9F27"></span>English</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUBJECT TABLE -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="section-title">Subject-Level Breakdown</div>
+    <table class="subject-table">
+      <thead>
+        <tr>
+          <th>Subject</th>
+          <th>Attempted</th>
+          <th>Correct</th>
+          <th>Accuracy *</th>
+          <th>Avg Score</th>
+          <th>Coverage</th>
+          <th>Avg Time</th>
+          <th>Mastery</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Social Science</strong></td>
+          <td>120</td><td>66</td>
+          <td>55% <span class="mini-bar-track"><span class="mini-bar-fill" style="width:55%;background:#1D9E75"></span></span></td>
+          <td>55%</td><td>14%</td><td>11.0s</td><td>8</td>
+          <td><span class="pill pill-ok">Good</span></td>
+        </tr>
+        <tr>
+          <td><strong>Social</strong></td>
+          <td>36</td><td>18</td>
+          <td>42% <span class="mini-bar-track"><span class="mini-bar-fill" style="width:42%;background:#EF9F27"></span></span></td>
+          <td>50%</td><td>15%</td><td>3.4s</td><td>6</td>
+          <td><span class="pill pill-warn">Average</span></td>
+        </tr>
+        <tr>
+          <td><strong>Science</strong></td>
+          <td>13</td><td>6</td>
+          <td>46% <span class="mini-bar-track"><span class="mini-bar-fill" style="width:46%;background:#EF9F27"></span></span></td>
+          <td>46%</td><td>1%</td><td>12.2s</td><td>0</td>
+          <td><span class="pill pill-warn">Average</span></td>
+        </tr>
+        <tr>
+          <td><strong>English</strong></td>
+          <td>40</td><td>15</td>
+          <td>35% <span class="mini-bar-track"><span class="mini-bar-fill" style="width:35%;background:#E24B4A"></span></span></td>
+          <td>38%</td><td>5%</td><td>3.6s</td><td>2</td>
+          <td><span class="pill pill-bad">Weak</span></td>
+        </tr>
+        <tr>
+          <td><strong>Testing-Subjects</strong></td>
+          <td>34</td><td>13</td>
+          <td>33% <span class="mini-bar-track"><span class="mini-bar-fill" style="width:33%;background:#E24B4A"></span></span></td>
+          <td>38%</td><td>0%</td><td>7.5s</td><td>0</td>
+          <td><span class="pill pill-bad">Weak</span></td>
+        </tr>
+        <tr class="inactive">
+          <td>Maths, AI for 9th, Sanskrit (all variants)</td>
+          <td>0</td><td>—</td><td>—</td><td>—</td><td>0%</td><td>—</td><td>—</td>
+          <td><span class="pill pill-na">No Activity</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="font-size:10px;color:#b4b2a9;margin-top:10px">
+      * Accuracy is based on unique question attempts (platform definition). Avg Score is the raw correct/attempted ratio.
+    </p>
+  </div>
+
+  <!-- ALERTS + MODULE HIGHLIGHTS -->
+  <div class="two-col">
+    <div class="card">
+      <div class="section-title">Key Alerts</div>
+      <div class="alert-box">
+        <div class="alert-title">English accuracy critically low</div>
+        <div class="alert-body">Only 35% unique accuracy with 3.6s avg per question — student may be rushing. Pacing strategy review recommended.</div>
+      </div>
+      <div class="alert-box">
+        <div class="alert-title">Maths: zero activity</div>
+        <div class="alert-body">1,183 Maths questions available — none attempted yet. Immediate engagement needed.</div>
+      </div>
+      <div class="alert-box warn">
+        <div class="alert-title">Science: high time spent, zero mastery</div>
+        <div class="alert-body">12.2s/question (highest average) but mastery = 0. Student is spending time but not retaining — may need conceptual intervention.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Module-Level Accuracy Highlights</div>
+      <div class="bar-wrap">
+        <div class="bar-row">
+          <span class="bar-label">Democratic Politics 1</span>
+          <div class="bar-track"><div class="bar-fill" style="width:73%;background:#1D9E75"></div></div>
+          <span class="bar-val">73%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Test Physics</span>
+          <div class="bar-track"><div class="bar-fill" style="width:46%;background:#EF9F27"></div></div>
+          <span class="bar-val">46%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Test Social</span>
+          <div class="bar-track"><div class="bar-fill" style="width:42%;background:#EF9F27"></div></div>
+          <span class="bar-val">42%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">MKM Template Test</span>
+          <div class="bar-track"><div class="bar-fill" style="width:38%;background:#E24B4A"></div></div>
+          <span class="bar-val">38%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Contemporary India-1</span>
+          <div class="bar-track"><div class="bar-fill" style="width:37%;background:#E24B4A"></div></div>
+          <span class="bar-val">37%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Class 10 English</span>
+          <div class="bar-track"><div class="bar-fill" style="width:35%;background:#E24B4A"></div></div>
+          <span class="bar-val">35%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">MKM Multi-Select Test</span>
+          <div class="bar-track"><div class="bar-fill" style="width:30%;background:#E24B4A"></div></div>
+          <span class="bar-val">30%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECOMMENDATIONS -->
+  <div class="card" style="margin-top:20px">
+    <div class="section-title">Recommended Additional Data from Backend</div>
+    <div class="insight-grid">
+      <div class="insight">
+        <div class="insight-head">Session History</div>
+        Daily/weekly activity timeline, streaks, and time-of-day patterns to identify consistency and engagement issues.
+      </div>
+      <div class="insight">
+        <div class="insight-head">Chapter-Level Breakdown</div>
+        Accuracy and mastery per chapter within each subject — currently only module-level data is available.
+      </div>
+      <div class="insight">
+        <div class="insight-head">Question Difficulty Tags</div>
+        Easy / medium / hard labels to separate genuine conceptual gaps from difficulty-level struggles.
+      </div>
+      <div class="insight">
+        <div class="insight-head">Repeat Attempt Trends</div>
+        Accuracy change across retries — critical to distinguish true learning from answer memorisation.
+      </div>
+      <div class="insight">
+        <div class="insight-head">Peer Benchmarks</div>
+        Percentile rankings per subject to contextualise the student's 49% overall accuracy.
+      </div>
+      <div class="insight">
+        <div class="insight-head">Wrong Answer Taxonomy</div>
+        Categorised mistakes (conceptual / careless / out-of-syllabus) to guide targeted remediation.
+      </div>
+    </div>
+  </div>
+
+  <!-- DISCLAIMER -->
+  <div class="disclaimer">
+    <strong>Note:</strong> This dashboard is generated from the platform's assessment JSON export. "Accuracy" reflects the platform's unique-attempt metric (unique correct ÷ unique attended). "Avg Score" reflects raw attempt ratio (total correct ÷ total attended). Subjects with zero attempts are excluded from accuracy calculations. Data covers Grade 9 only.
+  </div>
+
+  <div class="footer">
+    Student Analytics Dashboard &nbsp;·&nbsp; Grade 9 &nbsp;·&nbsp; Assessment data export &nbsp;·&nbsp; May 2026<br>
+    <span style="color:#d3d1c7">Prepared for review — all figures sourced directly from platform JSON</span>
+  </div>
+
+</div>
+
+<script>
+new Chart(document.getElementById('bubbleChart'), {
+  type: 'bubble',
+  data: {
+    datasets: [
+      {
+        label: 'Social Science',
+        data: [{x:14, y:8, r:12}],
+        backgroundColor: 'rgba(24,95,165,0.72)',
+        borderColor: '#185FA5', borderWidth: 1.5
+      },
+      {
+        label: 'Social',
+        data: [{x:15, y:6, r:9}],
+        backgroundColor: 'rgba(29,158,117,0.72)',
+        borderColor: '#1D9E75', borderWidth: 1.5
+      },
+      {
+        label: 'English',
+        data: [{x:5, y:2, r:7}],
+        backgroundColor: 'rgba(239,159,39,0.72)',
+        borderColor: '#EF9F27', borderWidth: 1.5
+      },
+      {
+        label: 'Science',
+        data: [{x:1, y:0, r:5}],
+        backgroundColor: 'rgba(226,75,74,0.72)',
+        borderColor: '#E24B4A', borderWidth: 1.5
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: (c) => `${c.dataset.label} — coverage: ${c.parsed.x}%, mastery: ${c.parsed.y}`
+        }
+      }
+    },
+    scales: {
+      x: {
+        title: { display: true, text: 'Coverage %', font: { size: 11 }, color: '#888780' },
+        min: -2, max: 20,
+        ticks: { font: { size: 10 }, color: '#888780' },
+        grid: { color: 'rgba(0,0,0,0.05)' }
+      },
+      y: {
+        title: { display: true, text: 'Mastery Score', font: { size: 11 }, color: '#888780' },
+        min: -1, max: 12,
+        ticks: { font: { size: 10 }, color: '#888780' },
+        grid: { color: 'rgba(0,0,0,0.05)' }
+      }
+    },
+    layout: { padding: 12 }
+  }
+});
+</script>
+</body>
+</html>
